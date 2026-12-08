@@ -58,8 +58,8 @@ void SET_PLAYER_MODEL(Player player, Hash model) { invokeVoid(0x00A1CADD00108836
 void SET_PED_COMPONENT_VARIATION(Ped ped, int componentId, int drawableId, int textureId, int paletteId) { invokeVoid(0x262B14F48D29DE80, ped, componentId, drawableId, textureId, paletteId); }
 void SET_PED_DEFAULT_COMPONENT_VARIATION(Ped ped) { invokeVoid(0x45EEE61580806D63, ped); }
 void REMOVE_ALL_PED_WEAPONS(Ped ped, bool p1) { invokeVoid(0xF25DF915FA38C5F3, ped, p1); }
-void GIVE_DELAYED_WEAPON_TO_PED(Ped ped, Hash weaponHash, int ammoCount, bool equipNow) { invokeVoid(0xB282DC6EBD803C75, ped, weaponHash, ammoCount, equipNow); }
-void SET_ENTITY_COORDS(Ped entity, float x, float y, float z, bool xAxis, bool yAxis, bool zAxis, bool clearArea) { invokeVoid(0x06843DA7060A026B, entity, x, y, z, xAxis, yAxis, zAxis, clearArea); }
+void GIVE_WEAPON_TO_PED(Ped ped, Hash weaponHash, int ammoCount, bool isHidden, bool equipNow) { invokeVoid(0xBF0FD6E56C964FCB, ped, weaponHash, ammoCount, isHidden, equipNow); }
+void SET_ENTITY_COORDS_NO_OFFSET(Ped entity, float x, float y, float z, bool xAxis, bool yAxis, bool zAxis) { invokeVoid(0x239A3351AC1DA385, entity, x, y, z, xAxis, yAxis, zAxis); }
 void SET_ENTITY_HEADING(Ped entity, float heading) { invokeVoid(0x8E2530AA8ADA980E, entity, heading); }
 void CLEAR_PLAYER_WANTED_LEVEL(Player player) { invokeVoid(0xB302540597885499, player); }
 void SET_MAX_WANTED_LEVEL(int maxWantedLevel) { invokeVoid(0xAA5F02DB48D704B9, maxWantedLevel); }
@@ -111,6 +111,7 @@ void ApplyRole(std::string modelName, std::vector<Hash> weapons, int suitStyle =
         while (!HAS_MODEL_LOADED(model)) WAIT(0);
 
         SET_PLAYER_MODEL(PLAYER_ID(), model);
+        WAIT(100);
         Ped playerPed = PLAYER_PED_ID();
 
         if (suitStyle == 1) {
@@ -118,23 +119,18 @@ void ApplyRole(std::string modelName, std::vector<Hash> weapons, int suitStyle =
             SET_PED_COMPONENT_VARIATION(playerPed, 4, 10, 0, 0);
             SET_PED_COMPONENT_VARIATION(playerPed, 6, 10, 0, 0);
             SET_PED_COMPONENT_VARIATION(playerPed, 11, 10, 0, 0);
-        } else if (suitStyle == 2) {
-            SET_PED_COMPONENT_VARIATION(playerPed, 3, 1, 0, 0);
-            SET_PED_COMPONENT_VARIATION(playerPed, 4, 10, 1, 0);
-            SET_PED_COMPONENT_VARIATION(playerPed, 6, 10, 0, 0);
-            SET_PED_COMPONENT_VARIATION(playerPed, 11, 10, 1, 0);
         } else {
             SET_PED_DEFAULT_COMPONENT_VARIATION(playerPed);
         }
 
         REMOVE_ALL_PED_WEAPONS(playerPed, true);
-        for (Hash weapon : weapons) {
-            GIVE_DELAYED_WEAPON_TO_PED(playerPed, weapon, 500, false);
+        for (size_t i = 0; i < weapons.size(); i++) {
+            GIVE_WEAPON_TO_PED(playerPed, weapons[i], 500, false, (i == 0));
         }
 
         if (isPolice) {
-            SET_ENTITY_COORDS(playerPed, 425.1f, -979.5f, 30.7f, false, false, false, true);
-            SET_ENTITY_HEADING(playerPed, 90.0f);
+            SET_ENTITY_COORDS_NO_OFFSET(playerPed, 408.5f, -984.2f, 29.4f, false, false, false);
+            SET_ENTITY_HEADING(playerPed, 270.0f);
             CLEAR_PLAYER_WANTED_LEVEL(PLAYER_ID());
             SET_MAX_WANTED_LEVEL(0);
         } else {
@@ -144,7 +140,6 @@ void ApplyRole(std::string modelName, std::vector<Hash> weapons, int suitStyle =
         SET_MODEL_AS_NO_LONGER_NEEDED(model);
     }
 }
-
 void ScriptMain() {
     bool menuOpen = true;
     int currentMenu = 0;
@@ -222,10 +217,10 @@ void ScriptMain() {
                     }
                 } else if (currentMenu == 1) {
                     if (selectedIndex == 0) {
-                        ApplyRole("s_m_y_cop_01", { 0x1B06D571, 0x83BF0278, 0x678B81B1 }, 0, true);
+                        ApplyRole("ig_fbisuit_01", { 0x1B06D571, 0x83BF0278, 0x678B81B1 }, 0, true);
                         menuOpen = false;
                     } else if (selectedIndex == 1) {
-                        ApplyRole("s_m_y_hwaycop_01", { 0x1B06D571, 0x2BE6766B, 0x678B81B1 }, 0, true);
+                        ApplyRole("s_m_y_ciasec_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571 }, 0, true);
                         menuOpen = false;
                     } else if (selectedIndex == 2) {
                         ApplyRole("s_m_y_sheriff_01", { 0x1B06D571, 0x678B81B1 }, 0, true);
@@ -236,10 +231,10 @@ void ScriptMain() {
                         ApplyRole("ig_bankman", { 0x99AEEB3B, 0xBFEFFF6D, 0x05FC3C11 }, 1, false);
                         menuOpen = false;
                     } else if (selectedIndex == 1) {
-                        ApplyRole("g_m_m_armboss_01", { 0x1B06D571, 0x13532244 }, 2, false);
+                        ApplyRole("a_m_y_business_03", { 0xBFEFFF6D, 0x93E220BD, 0xD205520E }, 0, false);
                         menuOpen = false;
                     } else if (selectedIndex == 2) {
-                        ApplyRole("s_m_m_highsec_01", { 0x1B06D571, 0x1D073A89 }, 0, false);
+                        ApplyRole("s_m_m_highsec_01", { 0x83BF0278, 0x1B06D571 }, 0, false);
                         menuOpen = false;
                     }
                 }
