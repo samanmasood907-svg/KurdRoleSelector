@@ -1,7 +1,6 @@
 #include <windows.h>
 #include <string>
 #include <vector>
-#include <cmath>
 
 typedef unsigned long long Hash;
 typedef int Ped;
@@ -63,6 +62,8 @@ void REMOVE_ALL_PED_WEAPONS(Ped ped, bool p1) { invokeVoid(0xF25DF915FA38C5F3, p
 void GIVE_WEAPON_TO_PED(Ped ped, Hash weaponHash, int ammoCount, bool isHidden, bool equipNow) { invokeVoid(0xBF0FD6E56C964FCB, ped, weaponHash, ammoCount, isHidden, equipNow); }
 void SET_ENTITY_COORDS_NO_OFFSET(int entity, float x, float y, float z, bool xAxis, bool yAxis, bool zAxis) { invokeVoid(0x239A3351AC1DA385, entity, x, y, z, xAxis, yAxis, zAxis); }
 void SET_ENTITY_HEADING(int entity, float heading) { invokeVoid(0x8E2530AA8ADA980E, entity, heading); }
+bool IS_ENTITY_AT_COORD(int entity, float xPos, float yPos, float zPos, float xSize, float ySize, float zSize, bool p7, bool p8, int p9) { return invoke<bool>(0x20B711662962B472, entity, xPos, yPos, zPos, xSize, ySize, zSize, p7, p8, p9); }
+bool IS_PED_IN_ANY_VEHICLE(Ped ped, bool atGetIn) { return invoke<bool>(0x997ABD671D25CA0B, ped, atGetIn); }
 void CLEAR_PLAYER_WANTED_LEVEL(Player player) { invokeVoid(0xB302540597885499, player); }
 void SET_MAX_WANTED_LEVEL(int maxWantedLevel) { invokeVoid(0xAA5F02DB48D704B9, maxWantedLevel); }
 void DRAW_RECT(float x, float y, float width, float height, int r, int g, int b, int a) { invokeVoid(0x3A618A217E5154F0, x, y, width, height, r, g, b, a); }
@@ -76,6 +77,7 @@ void ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(const char* text) { invokeVoid(0x6
 void END_TEXT_COMMAND_DISPLAY_TEXT(float x, float y) { invokeVoid(0xCD015E5BB0D96A57, x, y); }
 void DISABLE_CONTROL_ACTION(int inputGroup, int control, bool disable) { invokeVoid(0xFE99B66D079CF6BC, inputGroup, control, disable); }
 bool IS_DISABLED_CONTROL_JUST_PRESSED(int inputGroup, int control) { return invoke<bool>(0x91AEF906BCA88877, inputGroup, control); }
+bool IS_CONTROL_JUST_PRESSED(int inputGroup, int control) { return invoke<bool>(0x580417101DDB492F, inputGroup, control); }
 Vehicle CREATE_VEHICLE(Hash modelHash, float x, float y, float z, float heading, bool isNetwork, bool netMissionEntity) { return invoke<Vehicle>(0xAF35D0D2583051B0, modelHash, x, y, z, heading, isNetwork, netMissionEntity); }
 void SET_PED_INTO_VEHICLE(Ped ped, Vehicle vehicle, int seatIndex) { invokeVoid(0xF75B0D629E1C063D, ped, vehicle, seatIndex); }
 void SET_VEHICLE_ON_GROUND_PROPERLY(Vehicle vehicle) { invokeVoid(0x49733E92263139D1, vehicle); }
@@ -84,9 +86,6 @@ void SET_VEHICLE_WINDOW_TINT(Vehicle vehicle, int tint) { invokeVoid(0x57C51E6BA
 void DRAW_MARKER(int type, float posX, float posY, float posZ, float dirX, float dirY, float dirZ, float rotX, float rotY, float rotZ, float scaleX, float scaleY, float scaleZ, int red, int green, int blue, int alpha, bool bobUpAndDown, bool faceCamera, int p19, bool rotate, const char* textureDict, const char* textureName, bool drawOnEnts) {
     invokeVoid(0x28477EC23D892089, type, posX, posY, posZ, dirX, dirY, dirZ, rotX, rotY, rotZ, scaleX, scaleY, scaleZ, red, green, blue, alpha, bobUpAndDown, faceCamera, p19, rotate, textureDict, textureName, drawOnEnts);
 }
-struct Vector3 { float x, y, z; };
-Vector3 GET_ENTITY_COORDS(int entity, bool alive) { return invoke<Vector3>(0x3FEF770D40960D5A, entity, alive); }
-
 // 0 = None, 1 = Chief, 2 = Deputy, 3 = Officer, 4 = Gang
 int currentPlayerRole = 0;
 
@@ -140,8 +139,8 @@ void SpawnRoleVehicle(int roleId) {
 
         if (HAS_MODEL_LOADED(model)) {
             Ped playerPed = PLAYER_PED_ID();
-            Vector3 pPos = GET_ENTITY_COORDS(playerPed, true);
-            Vehicle veh = CREATE_VEHICLE(model, pPos.x, pPos.y, pPos.z + 0.5f, 90.0f, true, false);
+            // Spawni sayaraka rek la naw garajaka (435.5, -1017.5, 28.5)
+            Vehicle veh = CREATE_VEHICLE(model, 435.5f, -1017.5f, 28.5f, 90.0f, true, false);
             WAIT(50);
             SET_VEHICLE_ON_GROUND_PROPERLY(veh);
             if (makeBlack) {
@@ -195,43 +194,35 @@ void ScriptMain() {
     bool menuOpen = true;
     int currentMenu = 0; // 0 = Main, 1 = Police, 2 = Gang
     int selectedIndex = 0;
-    bool garageCooldown = false;
 
     std::vector<std::string> mainMenu = { "1. POLICE", "2. GANG", "3. CIVIL (Hawlati)" };
     std::vector<std::string> policeMenu = { "Barewbari Police (Chief)", "Jegri Police (Deputy)", "Afsari Police (Officer)" };
     std::vector<std::string> gangMenu = { "Saroki Gang (Boss)", "Jegri Sarok (Underboss)", "Bodyguard" };
 
-    // Shweni Garagi Dwaway Police Station (Naw Hawshey Benkaka)
+    // Shweni Garagi Dwaway Police Station
     float garageX = 435.5f, garageY = -1017.5f, garageZ = 27.7f;
 
     while (true) {
-        // Keshaani Bazney Shini Garage la naw garajaka
+        // Keshaani Bazney Shini Garage
         DRAW_MARKER(1, garageX, garageY, garageZ, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.5f, 3.5f, 1.0f, 0, 120, 255, 170, false, false, 2, false, nullptr, nullptr, false);
 
         Ped playerPed = PLAYER_PED_ID();
-        Vector3 pPos = GET_ENTITY_COORDS(playerPed, true);
-        float dist = sqrtf((pPos.x - garageX)*(pPos.x - garageX) + (pPos.y - garageY)*(pPos.y - garageY) + (pPos.z - garageZ)*(pPos.z - garageZ));
+        // Bweni barawari ba IS_ENTITY_AT_COORD ka 100% kar dakat
+        bool inGarageZone = IS_ENTITY_AT_COORD(playerPed, garageX, garageY, garageZ + 1.0f, 2.5f, 2.5f, 2.5f, false, true, 0);
 
-        // Katik yarezan dacheta naw bazna shinakay garajaka
-        if (dist < 3.5f && !menuOpen && !garageCooldown) {
-            DISABLE_CONTROL_ACTION(0, 201, true);
-            DISABLE_CONTROL_ACTION(0, 21, true);
-
+        if (inGarageZone && !menuOpen && !IS_PED_IN_ANY_VEHICLE(playerPed, false)) {
             if (currentPlayerRole >= 1 && currentPlayerRole <= 3) {
                 DrawKurdistanFlagMenu(0.50f, 0.25f, 0.36f, 0.16f);
                 DrawCenteredText("GARAGI POLICE", 0.50f, 0.18f, 0.42f, 255, 255, 255, true);
                 DrawCenteredText("> Syaray Roli Xom", 0.50f, 0.235f, 0.42f, 0, 0, 0, false);
                 DrawCenteredText("Dagrtini [A / Sprint] bo henani syara", 0.50f, 0.30f, 0.35f, 255, 255, 255, true);
 
-                if (IsKeyJustUp(0x41) || IS_DISABLED_CONTROL_JUST_PRESSED(2, 201) || IS_DISABLED_CONTROL_JUST_PRESSED(0, 21)) {
+                if (IsKeyJustUp(0x41) || IS_CONTROL_JUST_PRESSED(0, 21) || IS_CONTROL_JUST_PRESSED(2, 201)) {
                     SpawnRoleVehicle(currentPlayerRole);
-                    garageCooldown = true;
                 }
             } else {
                 DrawCenteredText("Am garaja tanha bo Police-a!", 0.50f, 0.85f, 0.42f, 255, 60, 60, true);
             }
-        } else if (dist > 4.5f) {
-            garageCooldown = false;
         }
 
         if (IsKeyJustUp(VK_F4)) {
