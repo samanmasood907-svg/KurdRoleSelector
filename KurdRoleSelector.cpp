@@ -217,10 +217,10 @@ void ScriptMain() {
                     }
                 } else if (currentMenu == 1) {
                     if (selectedIndex == 0) {
-                        ApplyRole("ig_fbisuit_01", { 0x1B06D571, 0x83BF0278, 0x678B81B1 }, 0, true);
+                        ApplyRole("u_m_m_fibarchitect", { 0x83BF0278, 0x1B06D571, 0x678B81B1 }, 0, true);
                         menuOpen = false;
                     } else if (selectedIndex == 1) {
-                        ApplyRole("s_m_y_ciasec_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571 }, 0, true);
+                        ApplyRole("a_m_m_business_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571 }, 0, true);
                         menuOpen = false;
                     } else if (selectedIndex == 2) {
                         ApplyRole("s_m_y_sheriff_01", { 0x1B06D571, 0x678B81B1 }, 0, true);
