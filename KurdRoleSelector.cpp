@@ -1,10 +1,12 @@
 #include <windows.h>
 #include <string>
 #include <vector>
+#include <cmath>
 
 typedef unsigned long long Hash;
 typedef int Ped;
 typedef int Player;
+typedef int Vehicle;
 
 typedef void(*tScriptRegister)(HMODULE module, void(*LP_SCRIPT_MAIN)());
 typedef void(*tScriptUnregister)(HMODULE module);
@@ -59,8 +61,8 @@ void SET_PED_COMPONENT_VARIATION(Ped ped, int componentId, int drawableId, int t
 void SET_PED_DEFAULT_COMPONENT_VARIATION(Ped ped) { invokeVoid(0x45EEE61580806D63, ped); }
 void REMOVE_ALL_PED_WEAPONS(Ped ped, bool p1) { invokeVoid(0xF25DF915FA38C5F3, ped, p1); }
 void GIVE_WEAPON_TO_PED(Ped ped, Hash weaponHash, int ammoCount, bool isHidden, bool equipNow) { invokeVoid(0xBF0FD6E56C964FCB, ped, weaponHash, ammoCount, isHidden, equipNow); }
-void SET_ENTITY_COORDS_NO_OFFSET(Ped entity, float x, float y, float z, bool xAxis, bool yAxis, bool zAxis) { invokeVoid(0x239A3351AC1DA385, entity, x, y, z, xAxis, yAxis, zAxis); }
-void SET_ENTITY_HEADING(Ped entity, float heading) { invokeVoid(0x8E2530AA8ADA980E, entity, heading); }
+void SET_ENTITY_COORDS_NO_OFFSET(int entity, float x, float y, float z, bool xAxis, bool yAxis, bool zAxis) { invokeVoid(0x239A3351AC1DA385, entity, x, y, z, xAxis, yAxis, zAxis); }
+void SET_ENTITY_HEADING(int entity, float heading) { invokeVoid(0x8E2530AA8ADA980E, entity, heading); }
 void CLEAR_PLAYER_WANTED_LEVEL(Player player) { invokeVoid(0xB302540597885499, player); }
 void SET_MAX_WANTED_LEVEL(int maxWantedLevel) { invokeVoid(0xAA5F02DB48D704B9, maxWantedLevel); }
 void DRAW_RECT(float x, float y, float width, float height, int r, int g, int b, int a) { invokeVoid(0x3A618A217E5154F0, x, y, width, height, r, g, b, a); }
@@ -74,6 +76,20 @@ void ADD_TEXT_COMPONENT_SUBSTRING_PLAYER_NAME(const char* text) { invokeVoid(0x6
 void END_TEXT_COMMAND_DISPLAY_TEXT(float x, float y) { invokeVoid(0xCD015E5BB0D96A57, x, y); }
 void DISABLE_CONTROL_ACTION(int inputGroup, int control, bool disable) { invokeVoid(0xFE99B66D079CF6BC, inputGroup, control, disable); }
 bool IS_DISABLED_CONTROL_JUST_PRESSED(int inputGroup, int control) { return invoke<bool>(0x91AEF906BCA88877, inputGroup, control); }
+Vehicle CREATE_VEHICLE(Hash modelHash, float x, float y, float z, float heading, bool isNetwork, bool netMissionEntity) { return invoke<Vehicle>(0xAF35D0D2583051B0, modelHash, x, y, z, heading, isNetwork, netMissionEntity); }
+void SET_PED_INTO_VEHICLE(Ped ped, Vehicle vehicle, int seatIndex) { invokeVoid(0xF75B0D629E1C063D, ped, vehicle, seatIndex); }
+void SET_VEHICLE_ON_GROUND_PROPERLY(Vehicle vehicle) { invokeVoid(0x49733E92263139D1, vehicle); }
+void SET_VEHICLE_COLOURS(Vehicle vehicle, int colorPrimary, int colorSecondary) { invokeVoid(0x4F1D4BE3A7F24601, vehicle, colorPrimary, colorSecondary); }
+void SET_VEHICLE_WINDOW_TINT(Vehicle vehicle, int tint) { invokeVoid(0x57C51E6BAD752696, vehicle, tint); }
+void DRAW_MARKER(int type, float posX, float posY, float posZ, float dirX, float dirY, float dirZ, float rotX, float rotY, float rotZ, float scaleX, float scaleY, float scaleZ, int red, int green, int blue, int alpha, bool bobUpAndDown, bool faceCamera, int p19, bool rotate, const char* textureDict, const char* textureName, bool drawOnEnts) {
+    invokeVoid(0x28477EC23D892089, type, posX, posY, posZ, dirX, dirY, dirZ, rotX, rotY, rotZ, scaleX, scaleY, scaleZ, red, green, blue, alpha, bobUpAndDown, faceCamera, p19, rotate, textureDict, textureName, drawOnEnts);
+}
+struct Vector3 { float x, y, z; };
+Vector3 GET_ENTITY_COORDS(int entity, bool alive) { return invoke<Vector3>(0x3FEF770D40960D5A, entity, alive); }
+
+// 0 = None, 1 = Chief, 2 = Deputy, 3 = Officer, 4 = Gang
+int currentPlayerRole = 0;
+
 bool IsKeyJustUp(int key) {
     static bool keyStates[256] = { false };
     bool isDown = (GetAsyncKeyState(key) & 0x8000) != 0;
@@ -104,7 +120,40 @@ void DrawKurdistanFlagMenu(float x, float y, float width, float totalHeight) {
     DRAW_RECT(x, y, 0.025f, 0.035f, 254, 189, 17, 255);
 }
 
-void ApplyRole(std::string modelName, std::vector<Hash> weapons, int suitStyle = 0, bool isPolice = false) {
+void SpawnRoleVehicle(int roleId) {
+    std::string vehName = "";
+    bool makeBlack = false;
+    float spawnX = 407.5f, spawnY = -996.5f, spawnZ = 29.2f, heading = 180.0f;
+
+    if (roleId == 1) { vehName = "baller6"; makeBlack = true; }       // Chief -> Range Rover Armored
+    else if (roleId == 2) { vehName = "fbi"; makeBlack = true; }      // Deputy -> FIB Buffalo
+    else if (roleId == 3) { vehName = "poldorado"; makeBlack = false; } // Officer -> Dorado Cruiser
+    else if (roleId == 4) { 
+        vehName = "toros"; makeBlack = true; 
+        Vector3 pPos = GET_ENTITY_COORDS(PLAYER_PED_ID(), true);
+        spawnX = pPos.x + 2.0f; spawnY = pPos.y; spawnZ = pPos.z;
+    } else {
+        return;
+    }
+
+    Hash model = GET_HASH_KEY(vehName.c_str());
+    if (IS_MODEL_IN_CDIMAGE(model) && IS_MODEL_VALID(model)) {
+        REQUEST_MODEL(model);
+        while (!HAS_MODEL_LOADED(model)) WAIT(0);
+
+        Ped playerPed = PLAYER_PED_ID();
+        Vehicle veh = CREATE_VEHICLE(model, spawnX, spawnY, spawnZ, heading, true, false);
+        SET_VEHICLE_ON_GROUND_PROPERLY(veh);
+        if (makeBlack) {
+            SET_VEHICLE_COLOURS(veh, 0, 0);
+            SET_VEHICLE_WINDOW_TINT(veh, 1);
+        }
+        SET_PED_INTO_VEHICLE(playerPed, veh, -1);
+        SET_MODEL_AS_NO_LONGER_NEEDED(model);
+    }
+}
+
+void ApplyRole(std::string modelName, std::vector<Hash> weapons, int roleId, int suitStyle = 0) {
     Hash model = GET_HASH_KEY(modelName.c_str());
     if (IS_MODEL_IN_CDIMAGE(model) && IS_MODEL_VALID(model)) {
         REQUEST_MODEL(model);
@@ -113,6 +162,7 @@ void ApplyRole(std::string modelName, std::vector<Hash> weapons, int suitStyle =
         SET_PLAYER_MODEL(PLAYER_ID(), model);
         WAIT(100);
         Ped playerPed = PLAYER_PED_ID();
+        currentPlayerRole = roleId;
 
         if (suitStyle == 1) {
             SET_PED_COMPONENT_VARIATION(playerPed, 3, 1, 0, 0);
@@ -128,7 +178,7 @@ void ApplyRole(std::string modelName, std::vector<Hash> weapons, int suitStyle =
             GIVE_WEAPON_TO_PED(playerPed, weapons[i], 500, false, (i == 0));
         }
 
-        if (isPolice) {
+        if (roleId >= 1 && roleId <= 3) { // Police Roles
             SET_ENTITY_COORDS_NO_OFFSET(playerPed, 408.5f, -984.2f, 29.4f, false, false, false);
             SET_ENTITY_HEADING(playerPed, 270.0f);
             CLEAR_PLAYER_WANTED_LEVEL(PLAYER_ID());
@@ -142,14 +192,36 @@ void ApplyRole(std::string modelName, std::vector<Hash> weapons, int suitStyle =
 }
 void ScriptMain() {
     bool menuOpen = true;
-    int currentMenu = 0;
+    int currentMenu = 0; // 0 = Main, 1 = Police, 2 = Gang
     int selectedIndex = 0;
 
-    std::vector<std::string> mainMenu = { "1. POLICE", "2. GANG", "3. CIVIL (Hawlati)" };
+    std::vector<std::string> mainMenu = { "1. POLICE", "2. GANG", "3. CIVIL (Hawlati)", "4. SYARAY ROLI XOM" };
     std::vector<std::string> policeMenu = { "Barewbari Police (Chief)", "Jegri Police (Deputy)", "Afsari Police (Officer)" };
     std::vector<std::string> gangMenu = { "Saroki Gang (Boss)", "Jegri Sarok (Underboss)", "Bodyguard" };
 
+    // Shweni Garagi Dwaway Police Station
+    float garageX = 407.5f, garageY = -996.5f, garageZ = 28.3f;
+
     while (true) {
+        // Keshaani Bazney Shini Garage la dwaway Police Station
+        DRAW_MARKER(1, garageX, garageY, garageZ, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 3.0f, 1.0f, 0, 120, 255, 160, false, false, 2, false, nullptr, nullptr, false);
+
+        Ped playerPed = PLAYER_PED_ID();
+        Vector3 pPos = GET_ENTITY_COORDS(playerPed, true);
+        float dist = sqrtf((pPos.x - garageX)*(pPos.x - garageX) + (pPos.y - garageY)*(pPos.y - garageY) + (pPos.z - garageZ)*(pPos.z - garageZ));
+
+        // Katik yarezan dacheta naw bazna shinakay garajaka
+        if (dist < 2.2f && !menuOpen) {
+            if (currentPlayerRole >= 1 && currentPlayerRole <= 3) {
+                DrawCenteredText("Dagrtini [A] bo henani syarey roli xot", 0.50f, 0.85f, 0.42f, 255, 255, 255, true);
+                if (IsKeyJustUp(0x41) || IS_DISABLED_CONTROL_JUST_PRESSED(2, 201)) {
+                    SpawnRoleVehicle(currentPlayerRole);
+                }
+            } else {
+                DrawCenteredText("Am garaja tanha bo Police-a!", 0.50f, 0.85f, 0.42f, 255, 60, 60, true);
+            }
+        }
+
         if (IsKeyJustUp(VK_F4)) {
             menuOpen = !menuOpen;
             currentMenu = 0;
@@ -163,33 +235,26 @@ void ScriptMain() {
             std::vector<std::string> activeList;
             std::string title = "";
 
-            if (currentMenu == 0) {
-                activeList = mainMenu;
-                title = "KAM BASH HALDABZHERIT?";
-            } else if (currentMenu == 1) {
-                activeList = policeMenu;
-                title = "JLI POLICE HALBZHERA";
-            } else if (currentMenu == 2) {
-                activeList = gangMenu;
-                title = "JLI GANG HALBZHERA";
-            }
+            if (currentMenu == 0) { activeList = mainMenu; title = "KAM BASH HALDABZHERIT?"; }
+            else if (currentMenu == 1) { activeList = policeMenu; title = "JLI POLICE HALBZHERA"; }
+            else if (currentMenu == 2) { activeList = gangMenu; title = "JLI GANG HALBZHERA"; }
 
             float centerX = 0.50f;
             float centerY = 0.25f;
-            DrawKurdistanFlagMenu(centerX, centerY, 0.36f, 0.22f);
-            DrawCenteredText(title, centerX, centerY - 0.095f, 0.42f, 255, 255, 255, true);
+            DrawKurdistanFlagMenu(centerX, centerY, 0.38f, 0.25f);
+            DrawCenteredText(title, centerX, centerY - 0.105f, 0.42f, 255, 255, 255, true);
 
             for (size_t i = 0; i < activeList.size(); i++) {
                 std::string prefix = (i == selectedIndex) ? "> " : "";
-                float itemY = (centerY - 0.045f) + (i * 0.045f);
+                float itemY = (centerY - 0.055f) + (i * 0.042f);
                 if (i == selectedIndex) {
-                    DrawCenteredText(prefix + activeList[i], centerX, itemY, 0.42f, 0, 0, 0, false);
+                    DrawCenteredText(prefix + activeList[i], centerX, itemY, 0.40f, 0, 0, 0, false);
                 } else {
-                    DrawCenteredText(activeList[i], centerX, itemY, 0.38f, 255, 255, 255, true);
+                    DrawCenteredText(activeList[i], centerX, itemY, 0.36f, 255, 255, 255, true);
                 }
             }
 
-            DrawCenteredText("[Up/Down] Jula | [A] Dagrtin | [X] Garanawa", centerX, centerY + 0.12f, 0.35f, 255, 255, 255, true);
+            DrawCenteredText("[Up/Down] Jula | [A] Dagrtin | [X] Garanawa", centerX, centerY + 0.135f, 0.35f, 255, 255, 255, true);
 
             if (IsKeyJustUp(VK_DOWN) || IS_DISABLED_CONTROL_JUST_PRESSED(2, 187)) {
                 selectedIndex = (selectedIndex + 1) % activeList.size();
@@ -211,33 +276,19 @@ void ScriptMain() {
                 if (currentMenu == 0) {
                     if (selectedIndex == 0) { currentMenu = 1; selectedIndex = 0; }
                     else if (selectedIndex == 1) { currentMenu = 2; selectedIndex = 0; }
-                    else if (selectedIndex == 2) {
-                        ApplyRole("a_m_y_business_02", {}, 0, false);
-                        menuOpen = false;
+                    else if (selectedIndex == 2) { ApplyRole("a_m_y_business_02", {}, 0, 0); menuOpen = false; }
+                    else if (selectedIndex == 3) { 
+                        if (currentPlayerRole != 0) SpawnRoleVehicle(currentPlayerRole);
+                        menuOpen = false; 
                     }
                 } else if (currentMenu == 1) {
-                    if (selectedIndex == 0) {
-                        ApplyRole("u_m_m_fibarchitect", { 0x83BF0278, 0x1B06D571, 0x678B81B1 }, 0, true);
-                        menuOpen = false;
-                    } else if (selectedIndex == 1) {
-                        ApplyRole("a_m_m_business_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571 }, 0, true);
-                        menuOpen = false;
-                    } else if (selectedIndex == 2) {
-                        ApplyRole("s_m_y_sheriff_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571, 0x678B81B1 }, 0, true);
-
-                        menuOpen = false;
-                    }
+                    if (selectedIndex == 0) { ApplyRole("u_m_m_fibarchitect", { 0x83BF0278, 0x1B06D571, 0x678B81B1 }, 1, 0); menuOpen = false; }
+                    else if (selectedIndex == 1) { ApplyRole("a_m_m_business_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571 }, 2, 0); menuOpen = false; }
+                    else if (selectedIndex == 2) { ApplyRole("s_m_y_sheriff_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571, 0x678B81B1 }, 3, 0); menuOpen = false; }
                 } else if (currentMenu == 2) {
-                    if (selectedIndex == 0) {
-                        ApplyRole("ig_bankman", { 0x99AEEB3B, 0xBFEFFF6D, 0x05FC3C11 }, 1, false);
-                        menuOpen = false;
-                    } else if (selectedIndex == 1) {
-                        ApplyRole("a_m_y_business_03", { 0xBFEFFF6D, 0x93E220BD, 0xD205520E }, 0, false);
-                        menuOpen = false;
-                    } else if (selectedIndex == 2) {
-                        ApplyRole("s_m_m_highsec_01", { 0x83BF0278, 0x1B06D571 }, 0, false);
-                        menuOpen = false;
-                    }
+                    if (selectedIndex == 0) { ApplyRole("ig_bankman", { 0x99AEEB3B, 0xBFEFFF6D, 0x05FC3C11 }, 4, 1); menuOpen = false; }
+                    else if (selectedIndex == 1) { ApplyRole("a_m_y_business_03", { 0xBFEFFF6D, 0x93E220BD, 0xD205520E }, 4, 0); menuOpen = false; }
+                    else if (selectedIndex == 2) { ApplyRole("s_m_m_highsec_01", { 0x83BF0278, 0x1B06D571 }, 4, 0); menuOpen = false; }
                 }
             }
         }
