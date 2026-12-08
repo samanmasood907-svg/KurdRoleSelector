@@ -223,7 +223,8 @@ void ScriptMain() {
                         ApplyRole("a_m_m_business_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571 }, 0, true);
                         menuOpen = false;
                     } else if (selectedIndex == 2) {
-                        ApplyRole("s_m_y_sheriff_01", { 0x1B06D571, 0x678B81B1 }, 0, true);
+                        ApplyRole("s_m_y_sheriff_01", { 0x83BF0278, 0x3656C8C1, 0x1B06D571, 0x678B81B1 }, 0, true);
+
                         menuOpen = false;
                     }
                 } else if (currentMenu == 2) {
