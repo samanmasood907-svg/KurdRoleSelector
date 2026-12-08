@@ -206,30 +206,31 @@ void ScriptMain() {
 
     while (true) {
         // Keshaani Bazney Shini Garage la naw garajaka
-        DRAW_MARKER(1, garageX, garageY, garageZ, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.2f, 3.2f, 1.0f, 0, 120, 255, 170, false, false, 2, false, nullptr, nullptr, false);
+        DRAW_MARKER(1, garageX, garageY, garageZ, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 3.5f, 3.5f, 1.0f, 0, 120, 255, 170, false, false, 2, false, nullptr, nullptr, false);
 
         Ped playerPed = PLAYER_PED_ID();
         Vector3 pPos = GET_ENTITY_COORDS(playerPed, true);
         float dist = sqrtf((pPos.x - garageX)*(pPos.x - garageX) + (pPos.y - garageY)*(pPos.y - garageY) + (pPos.z - garageZ)*(pPos.z - garageZ));
 
         // Katik yarezan dacheta naw bazna shinakay garajaka
-        if (dist < 2.2f && !menuOpen && !garageCooldown) {
+        if (dist < 3.5f && !menuOpen && !garageCooldown) {
             DISABLE_CONTROL_ACTION(0, 201, true);
+            DISABLE_CONTROL_ACTION(0, 21, true);
+
             if (currentPlayerRole >= 1 && currentPlayerRole <= 3) {
-                // Krdnaway listi taybat ba garajaka la nawarasti shasha
                 DrawKurdistanFlagMenu(0.50f, 0.25f, 0.36f, 0.16f);
                 DrawCenteredText("GARAGI POLICE", 0.50f, 0.18f, 0.42f, 255, 255, 255, true);
                 DrawCenteredText("> Syaray Roli Xom", 0.50f, 0.235f, 0.42f, 0, 0, 0, false);
-                DrawCenteredText("Dagrtini [A] bo henani syara", 0.50f, 0.30f, 0.35f, 255, 255, 255, true);
+                DrawCenteredText("Dagrtini [A / Sprint] bo henani syara", 0.50f, 0.30f, 0.35f, 255, 255, 255, true);
 
-                if (IsKeyJustUp(0x41) || IS_DISABLED_CONTROL_JUST_PRESSED(2, 201)) {
+                if (IsKeyJustUp(0x41) || IS_DISABLED_CONTROL_JUST_PRESSED(2, 201) || IS_DISABLED_CONTROL_JUST_PRESSED(0, 21)) {
                     SpawnRoleVehicle(currentPlayerRole);
                     garageCooldown = true;
                 }
             } else {
                 DrawCenteredText("Am garaja tanha bo Police-a!", 0.50f, 0.85f, 0.42f, 255, 60, 60, true);
             }
-        } else if (dist > 3.5f) {
+        } else if (dist > 4.5f) {
             garageCooldown = false;
         }
 
